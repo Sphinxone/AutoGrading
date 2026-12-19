@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+node_modules/
+material/
+render/
+校本答案/
+匿名-*/
+*.jpg
+*.jpeg
+*.png
+*.docx
+*.pdf
+*.json
+*.env
+.env*
+engine/rubric.txt
+*.log

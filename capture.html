@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>化学作业录入 · CM1000</title><link rel="stylesheet" href="css/station.css"></head>
+<body>
+<header><b>CM1000</b><strong>校本作业录入</strong><span>高中化学　/　2.2.1.3　氧化还原反应的规律</span><a href="index.html">查看原型演示 ↗</a></header>
+<main>
+<section>
+<nav><select id="mode" aria-label="拍摄顺序"><option value="all">整本连拍 · 54 → 55 → 56</option><option value="even">第 1 轮 · 双页 54 → 56</option><option value="odd">第 2 轮 · 单页 55</option></select>
+<select id="order" aria-label="学生顺序"><option value="1">正序 001 → 200</option><option value="-1">反序 200 → 001</option></select><button id="apply">从首位开始</button></nav>
+<div class="viewer">
+<div class="hud"><div><small id="label">当前学生</small><strong id="student"></strong></div><div><small>目标页</small><strong id="page"></strong></div><span id="hint"></span></div>
+<div class="frame"><video muted autoplay playsinline></video><div id="empty"><i></i>连接摄像头预览纸面<small>请将教材单页完整放入画面</small><button id="connect">连接摄像头</button></div></div>
+<div class="controls"><button id="skip">跳过此页</button><button id="shoot">拍照保存　<kbd>F8</kbd></button><button id="cancel">取消补拍</button></div>
+</div><output role="status"></output>
+</section>
+<aside>
+<article><h3>本批进度 <small>200 人 · 每人 3 页</small></h3><div class="stats"><div><small>已存页数</small><strong id="count"></strong></div><div><small>整本拍齐</small><strong id="books"></strong></div></div><progress max="600" value="0"></progress>
+<button id="folder">选择批次文件夹</button><small id="path">仅保存到本机，不上传或自动批改</small></article>
+<article><h3>定位与补拍 <small id="return"></small></h3>
+<div class="row"><input id="number" type="number" min="1" max="200" value="1" aria-label="学生编号"><button id="jump">跳转学生</button></div>
+<div id="pages"></div><small>点击页码单次补拍，拍完回到原位置</small></article>
+<article class="history"><h3>最近操作 <button id="missing">查看跳过</button></h3><div id="list"></div></article>
+<button id="camera">切换摄像头</button>
+</aside></main>
+<dialog><h2>选择摄像头</h2><select id="devices"></select><div class="row"><button id="back">取消</button><button id="choose">连接设备</button></div></dialog>
+<script src="js/station.js"></script></body></html>

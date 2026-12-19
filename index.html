@@ -1,0 +1,39 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CM1000 · 校本作业智能批改助手</title><link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/work.css"></head><body>
+<header class="win-titlebar"><div class="win-brand"><b class="win-brand-badge">CM1000</b><strong class="win-title-text">校本作业智能批改助手</strong><span id="batch" class="win-batch-pill"></span></div><a href="prototype.html">原型演示 ↗</a></header>
+<div class="app-shell"><aside class="sidebar"><nav class="nav-group">
+<div class="nav-group-label">作业采集</div>
+<button class="nav-item active" data-tab="capture">▣　作业录入工作台</button>
+<button class="nav-item" data-tab="rounds">⇄　单双页轮次切换</button>
+<button class="nav-item" data-tab="matrix">▦　录入进度与补拍</button>
+<div class="nav-group-label">评阅管理</div>
+<button class="nav-item" data-tab="grading">✦　AI 批改任务</button>
+<button class="nav-item" data-tab="results">✓　成绩与人工复核</button>
+<div class="nav-group-label">教材与配置</div>
+<button class="nav-item" data-tab="library">▤　教材与章节管理</button>
+</nav><div class="sidebar-daemon-card">本地录入 · 匿名编号<p id="summary"></p><progress></progress></div></aside>
+<main class="main-workspace"><div class="page-header"><div><h1 id="title"></h1><p id="subtitle"></p></div><div class="row"><select id="chapter" aria-label="当前章节"></select><button id="camera">切换摄像头</button></div></div>
+<div class="workspace" id="capture"><div class="capture-layout"><section class="camera-stage">
+<div class="hud-Main-identifiers"><div class="hud-big-box"><span class="hud-box-label" id="label"></span><span class="hud-box-number" id="student"></span></div><div class="hud-big-box page-box"><span class="hud-box-label">待拍页</span><span class="hud-box-number" id="page"></span></div><span id="hint"></span></div>
+<div class="frame"><video muted autoplay playsinline></video><div id="empty"><i></i>连接摄像头预览纸面<small>请将教材单页完整放入画面</small><button id="connect">连接摄像头</button></div></div>
+<div class="controls"><button id="skip">跳过此页</button><button id="shoot" class="shutter-btn-f8">拍照保存　<kbd>F8</kbd></button><button id="cancel">取消补拍</button></div>
+
+</section><aside class="panel">
+<article><h3>拍摄顺序<button data-tab="rounds">轮次设置</button></h3><div class="row"><select id="mode"></select><select id="order"><option value="1">正序</option><option value="-1">反序</option></select><button id="apply">归位</button></div></article>
+<article><h3>本批进度 <small><span id="quantity"></span></small></h3><div class="stats"><div><small>已存页数</small><strong id="count"></strong></div><div><small>整本拍齐</small><strong id="books"></strong></div></div>
+<button id="folder">选择批次文件夹</button><small id="path">仅保存到本机，不上传或自动批改</small></article>
+<article><h3>定位与补拍 <small id="return"></small></h3>
+<div class="row"><input id="number" type="number" min="1" max="200" value="1" aria-label="学生编号"><button id="jump">跳转学生</button></div>
+<div id="pages"></div><small>点击页码单次补拍，拍完回到原位置</small></article>
+<article class="history"><h3>最近操作 <button id="missing">查看跳过</button></h3><div id="list"></div></article>
+
+</aside></div></div>
+<div class="workspace" id="rounds" hidden><article><h2>按教材装订顺序拍摄</h2><p>切换时自动跳过已保存页。第二轮开始前，核对最上方学生编号。</p><div id="options"></div></article></div>
+<div class="workspace" id="matrix" hidden><article id="grid"></article></div>
+<div class="workspace" id="library" hidden><article><h2>2026 级高一上 · 化学校本教材</h2><p id="total"></p><div class="row"><input id="search" placeholder="搜索章节编号或标题"><label>本批人数 <input id="size" type="number" min="1" max="200" value="200"></label><button id="resize">应用人数</button><button id="parse">重新解析教材</button></div></article><div id="catalog"></div></div>
+<div class="workspace" id="grading" hidden><article><h2>按章节批改</h2><p id="scope"></p><div class="row"><input type="password" autocomplete="off" id="secret" placeholder="DeepSeek API 密钥"><button id="grade">开始批改</button><button id="stop">当前学生后暂停</button></div><p>只处理本批已拍齐的学生。确认后向 DeepSeek 发送作业图、题目与答案，按 API 用量计费。密钥仅用于本次请求。</p><p id="job"></p></article><article id="rules"></article></div>
+<div class="workspace" id="results" hidden><article id="marks"></article></div>
+</main></div><footer class="win-statusbar"><output role="status"></output><span>F8　拍照并推进　·　仅录入页生效</span></footer>
+<dialog><h2>选择摄像头</h2><select id="devices"></select><div class="row"><button id="back">取消</button><button id="choose">连接设备</button></div></dialog>
+
+<script src="material/catalog.js"></script><script src="js/station.js"></script><script src="js/work.js"></script></body></html>

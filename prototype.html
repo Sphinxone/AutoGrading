@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CM1000 校本作业批改助手 — Windows 桌面端高保真交互原型</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Windows 11 桌面端软件原生感顶栏 + 交互验收状态切换器 -->
+  <header class="win-titlebar">
+    <div class="win-brand">
+      <span class="win-brand-badge">CM1000</span>
+      <span class="win-title-text">校本作业智能批改助手 v2.4 (Windows 桌面专业版)</span>
+      <a href="index.html" style="color:#067262;font-weight:bold">进入化学录入工作台 →</a><span class="win-batch-pill">当前批次：高一物理第16周统练 · 200人×3页 (600张)</span>
+    </div>
+
+    <div class="win-toolbar-center">
+      <div class="state-switcher" title="原型交互验收工具：一键切换当前页面的正常态、加载态、空状态与异常态">
+        <span class="label">界面状态演示：</span>
+        <button class="state-btn active" data-mode="normal" onclick="AppActions.setUiStateMode('normal')">正常状态</button>
+        <button class="state-btn" data-mode="loading" onclick="AppActions.setUiStateMode('loading')">加载状态</button>
+        <button class="state-btn" data-mode="empty" onclick="AppActions.setUiStateMode('empty')">空状态</button>
+        <button class="state-btn" data-mode="error" onclick="AppActions.setUiStateMode('error')">异常断连状态</button>
+      </div>
+    </div>
+
+    <div class="win-controls">
+      <span class="hw-pill">
+        <span class="dot-online"></span>
+        <span>原型演示</span>
+      </span>
+      <button class="win-ctrl-btn" title="最小化">─</button>
+      <button class="win-ctrl-btn" title="最大化">☐</button>
+      <button class="win-ctrl-btn close" title="关闭窗口">✕</button>
+    </div>
+  </header>
+
+  <!-- 主应用工作壳层：左侧固定导航栏 + 右侧动态工作台 -->
+  <div class="app-shell">
+    <aside class="sidebar">
+      <nav id="sidebarNavContainer"></nav>
+      <div id="sidebarDaemonCard" class="sidebar-daemon-card"></div>
+    </aside>
+
+    <main id="mainWorkspace" class="main-workspace"></main>
+  </div>
+
+  <!-- 底部状态栏 -->
+  <footer id="winStatusbar" class="win-statusbar"></footer>
+
+  <!-- 全局模态对话框 -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <span id="modalTitle">提示</span>
+        <button class="btn btn-sm" style="border:none;font-size:15px;" onclick="AppActions.closeModal()">✕</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+      <div id="modalFooter" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- 全局非阻塞轻提示容器 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- 模块化脚本加载（支持双击 index.html 零依赖直接运行，亦支持本地 HTTP 服务） -->
+  <script src="js/services/api-adapter.js"></script>
+  <script src="js/views/capture-rounds-view.js"></script>
+  <script src="js/views/progress-anomaly-view.js"></script>
+  <script src="js/views/tasks-review-view.js"></script>
+  <script src="js/views/analytics-textbook-settings-view.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
