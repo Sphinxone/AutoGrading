@@ -1,0 +1,173 @@
+/* ==========================================================================
+   Token 用量 6 阶段分项展示 & 模型价格配置 独立样式模块 (css/token.css)
+   ========================================================================== */
+
+#tokenEnhancedPanel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.token-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.token-kpi-6grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.token-kpi-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.token-kpi-box.highlight {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+.token-kpi-box.remain {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.token-kpi-box small {
+  font-size: 11.5px;
+  color: #64748b;
+}
+.token-kpi-box .tk-num {
+  font: 700 17px var(--font-mono);
+  color: #0f172a;
+}
+.token-kpi-box.highlight .tk-num {
+  color: #1d4ed8;
+}
+.token-kpi-box.remain .tk-num {
+  color: #b45309;
+}
+.token-kpi-box .tk-sub {
+  font-size: 11px;
+  color: #64748b;
+}
+
+/* 模型价格可配置内嵌卡片 */
+.pricing-config-drawer {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.pricing-inputs-row {
+  display: grid;
+  grid-template-columns: 200px 80px repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+.pricing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pricing-field label {
+  font-size: 11.5px;
+  color: #475569;
+  font-weight: 600;
+}
+.pricing-field input,
+.pricing-field select {
+  width: 100%;
+  font-size: 12.5px;
+  padding: 5px 8px;
+}
+
+/* 6大分项阶段明细表格 */
+.token-phase-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.token-phase-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  background: #ffffff;
+}
+.token-phase-table th {
+  text-align: left;
+  padding: 8px 10px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 11.5px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+.token-phase-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+}
+.token-phase-table tr:last-child td {
+  border-bottom: none;
+}
+.token-phase-table td.mono {
+  font-family: var(--font-mono);
+}
+
+.phase-share-bar {
+  width: 84px;
+  height: 7px;
+  background: #e2e8f0;
+  border-radius: 99px;
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+.phase-share-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #0ea5e9);
+  border-radius: 99px;
+}
+
+/* 成绩页顶部非侵入快捷跳转横幅 */
+.results-upgrade-banner {
+  background: linear-gradient(90deg, #eff6ff, #f8fafc);
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1440px) {
+  .token-kpi-6grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pricing-inputs-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .token-kpi-6grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

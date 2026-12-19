@@ -35,3 +35,16 @@
 #inspect{margin-bottom:10px;color:#174ba7;background:#eff6ff;width:100%}
 #photoStatus{max-width:560px;line-height:1.8;color:#f8fafc}
 #model{width:218px}
+
+#totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:12px 0}
+#totals div{background:#f1f5f9;border-radius:8px;padding:10px;color:#475569}
+#totals strong{display:block;font:700 21px var(--font-mono);color:#164ca7;margin-top:4px}
+#meter summary,#calls summary{cursor:pointer;color:#24579c}
+#calls{max-height:220px;overflow:auto}
+#policy textarea,#draftKey{width:100%;font:inherit;padding:10px;border-radius:7px;border:1px solid #cbd5e1;margin:7px 0;line-height:1.6}
+#policy small{margin-top:8px}
+#draftDialog{width:min(720px,92vw);max-height:85vh;overflow:auto}
+#draftDialog .row{position:sticky;bottom:0;background:white;padding:10px 0}
+#suggest,#adopt,#requestDraft{background:#1d4ed8;color:white}
+#draftContent label{display:block;margin-top:8px}
+#marks .audit{white-space:pre-wrap}

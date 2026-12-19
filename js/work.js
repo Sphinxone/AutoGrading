@@ -54,7 +54,7 @@ function selectChapter(c,force=false){
   plans.all=c.pages;plans.even=c.pages.filter(p=>p%2===0);plans.odd=c.pages.filter(p=>p%2);
   refreshBatch();
   $('subtitle').textContent=c.title+'　·　第 '+c.pages.join('、')+' 页　·　'+rules.length+' 题';
-  $('mode').value='all';$('order').value=1;apply();drawRules();
+  $('mode').value='all';$('order').value=1;apply();initPolicy();
   message('已选择 '+c.code+'，请选择批次文件夹');
   route(tab);
 }
@@ -83,9 +83,8 @@ function route(id){
 }
 function drawRules(){
   const box=$('rules');box.replaceChildren();
-  $('scope').textContent=chapter.special?'沿用原章节评分标准与局部切题。修改标准后改用整页批改。':'按教材整页和参考答案批改，暂定每题 1 分，请核对后再发送。';
   const row=tag(box,'div','','row');reference(row,chapter);
-  tag(row,'b','评分标准 · 本次会话有效');
+  tag(row,'b','逐题评分标准');
   if(chapter.issues.length)tag(box,'p','原卷跳号 '+chapter.issues.join('、')+'，请核对原页。该章结果均标为待复核。','error');
   for(const r of rules){
     const line=tag(box,'div','','row');
@@ -100,7 +99,7 @@ async function post(url,payload){
   if(location.protocol==='file:')throw Error('请双击项目中的「启动批改助手.cmd」使用本地解析与批改服务');
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if(!res.ok)throw Error('本地服务不可用');
-  const data=await res.json();if(data.error)throw Error(data.error);return data;
+  const data=await res.json();if(data.error)throw Object.assign(Error(data.error),{usage:data.usage});return data;
 }
 async function photos(dir){
   const map=new Map();
@@ -154,7 +153,7 @@ $('grade').onclick=async()=>{
   const root=folder;
   const disabled=['provider','model','secret','grade','folder','chapter','resize','parse'];
   for(const id of disabled)$(id).disabled=true;
-  $('rules').inert=true;
+  $('policy').inert=$('rules').inert=true;
   let done=0,skips=0;
   try{
     for(const n of students){
@@ -165,9 +164,11 @@ $('grade').onclick=async()=>{
       const old=await previous(dir);
       if(same(old,files)){skips++;continue}
       $('job').textContent='正在批改 S'+pad(n)+' · 已完成 '+done+' 人';
-      const payload={provider,model:provider==='gemini'?model:'deepseek-flash',chapter:chapter.id,version,rules,key:token,photos:await Promise.all(files.map(async f=>encode(await f.getFile())))};
-      const result=await post('/grade',payload);
-      const record={...result,chapter:chapter.id,version,sources:files.map(f=>f.name),rules};
+      const payload={guidance:$('guidance').value.trim(),provider,model:provider==='gemini'?model:'deepseek-flash',chapter:chapter.id,version,rules,key:token,photos:await Promise.all(files.map(async f=>encode(await f.getFile())))};
+      const label=chapter.id+' · S'+pad(n)+' · '+payload.model;
+      const result=await post('/grade',payload).catch(e=>{account(e.usage,label);throw e});
+      account(result.usage,label);
+      const record={...result,guidance:payload.guidance,chapter:chapter.id,version,sources:files.map(f=>f.name),rules};
       if(!same(record,await photos(dir)))throw Error('照片已变更，未保存旧评分');
       if(old){
         const backup=await dir.getFileHandle('历史评阅_'+Date.now()+'.json',{create:true});
@@ -177,7 +178,7 @@ $('grade').onclick=async()=>{
     }
     $('job').textContent=(stopping?'已暂停':'已完成')+' · 新评 '+done+' 人 · 已有结果 '+skips+' 人';
   }catch(e){$('job').textContent='已暂停 · '+e.message}
-  finally{grading=false;$('rules').inert=false;for(const id of disabled)$(id).disabled=false;if(tab==='results')route(tab)}
+  finally{grading=false;$('policy').inert=$('rules').inert=false;for(const id of disabled)$(id).disabled=false;if(tab==='results')route(tab)}
 };
 $('stop').onclick=()=>{stopping=true};
 async function reviews(){
@@ -185,6 +186,7 @@ async function reviews(){
   const gen=generation, root=folder;
   const head=tag(box,'h2',grading?'批改中，完成或暂停后可复核':'暂未找到本章成绩');
   if(!root||grading)return;
+  const batchUsage=[],batch=tag(box,'p','');
   let count=0;
   for(const n of completeStudents()){
     const dir=await root.getDirectoryHandle('匿名-'+pad(n)),record=await previous(dir);
@@ -198,6 +200,14 @@ async function reviews(){
       summary.textContent='S'+pad(n)+'　'+record.marks.reduce((s,m)=>s+m.score,0)+' / '+record.rules.reduce((s,r)=>s+r.max,0)+' 分　·　待复核 '+record.marks.filter(m=>m.review).length+' 题　'+(record.model||'');
     }
     update();
+    const rows=record.usage||[];
+    batchUsage.push(...rows);
+    batch.textContent='当前批次有效评阅记录 · '+usageLine(batchUsage);
+    const audit=tag(details,'details','','audit');
+    tag(audit,'summary','用量与当次评分标准 · '+usageLine(rows));
+    for(const r of rows)tag(audit,'p',r.phase+' · '+usageLine([r]));
+    tag(audit,'p',record.guidance??'旧记录未保存通用要求');
+    for(const r of record.rules)tag(audit,'p','题 '+r.id+' · '+r.max+' 分　'+r.rule);
     const links=tag(details,'div','','row');reference(links,chapter);
     const img=tag(details,'img','');
     files.forEach((f,i)=>action(links,'查看 P'+plans.all[i],async()=>{if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(await f.getFile())}));
@@ -232,4 +242,4 @@ for(const el of document.querySelectorAll('[data-tab]'))el.onclick=()=>route(el.
 for(const c of chapters)$('chapter').add(new Option(c.code+' '+c.title,c.id));
 $('chapter').onchange=()=>selectChapter(chapters.find(c=>c.id===$('chapter').value));
 $('total').textContent=chapters.length+' 个章节或课时 · '+chapters.reduce((s,c)=>s+c.questions.length,0)+' 题 · 来源为校本答案目录中的习题和答案 DOCX';
-catalog();selectChapter(chapters.find(c=>c.id==='2.2.1.3')||chapters[0]);
+renderMeter();catalog();selectChapter(chapters.find(c=>c.id==='2.2.1.3')||chapters[0]);

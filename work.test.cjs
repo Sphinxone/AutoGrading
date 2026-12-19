@@ -87,9 +87,30 @@ await page.selectOption('#provider','gemini');
 assert.equal(await page.inputValue('#secret'),'');
 assert(await page.isVisible('#model'));
 await page.fill('#secret','offline-google');
+await page.evaluate(()=>{
+ const gradePost=post;
+ post=async(url,payload)=>{
+   if(url==='/suggest'){
+     if(payload.key!=='test-deepseek'||payload.photos)throw Error('wrong credentials');
+     return {guidance:'test generated',rules:payload.rules,usage:[{tokens:100,input:85,output:15,phase:'生成'}]};
+   }
+   if(payload.guidance!=='changed by teacher')throw Error('missing guidance');
+   return {...await gradePost(url,payload),usage:[{tokens:200,input:160,output:40,phase:'评分'}]};
+ };
+});
+await page.click('#suggest');
+await page.click('#requestDraft');
+assert.match(await page.textContent('#draftStatus'),/请填写/);
+await page.fill('#draftKey','test-deepseek');
+await page.click('#requestDraft');
+await page.click('#adopt');
+assert.equal(await page.inputValue('#guidance'),'test generated');
+await page.fill('#guidance','changed by teacher');
 await page.click('#grade');
 await page.waitForFunction(()=>!!window.record);
 assert.equal(await page.evaluate(()=>JSON.parse(window.record).provider),'gemini');
+assert.equal(await page.locator('#totals strong').first().textContent(),'300');
+assert.equal(await page.evaluate(()=>JSON.parse(window.record).guidance),'changed by teacher');
 assert(!(await page.evaluate(()=>window.record)).includes('offline-google'));
 await page.click('nav [data-tab="results"]');
 await page.click('#marks summary');
