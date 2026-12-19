@@ -26,16 +26,8 @@ function catalog(){
     action(row,'选择并录入',()=>{selectChapter(c);route('capture')},'use');
   }
 }
-function selectChapter(c,force=false){
-  if(grading||busy){$('chapter').value=chapter.id;return message('请先等待当前操作完成',true)}
-  if(chapter===c&&!force)return;
-  generation++;
-  chapter=c;$('chapter').value=c.id;
-  rules=structuredClone(c.questions);
-  folder=null;saved.clear();skipped.clear();history=[];showSkipped=false;
-  $('path').textContent='请选择批次根目录 · 章节子目录 '+c.id;
-  $('secret').value='';$('job').textContent='';
-  plans.all=c.pages;plans.even=c.pages.filter(p=>p%2===0);plans.odd=c.pages.filter(p=>p%2);
+function refreshBatch(){
+  const c=chapter;
   $('mode').replaceChildren();$('options').replaceChildren();
   for(const [id,name] of [['all','整本'],['even','双页'],['odd','单页']]){
     if(!plans[id].length)continue;
@@ -49,6 +41,18 @@ function selectChapter(c,force=false){
   $('number').max=limit;
   $('batch').textContent=c.code+' · '+limit+' 人 × '+c.pages.length+' 页';
   $('quantity').textContent=limit+' 人 · 每人 '+c.pages.length+' 页';
+}
+function selectChapter(c,force=false){
+  if(grading||busy){$('chapter').value=chapter.id;return message('请先等待当前操作完成',true)}
+  if(chapter===c&&!force)return;
+  generation++;
+  chapter=c;$('chapter').value=c.id;
+  rules=structuredClone(c.questions);
+  folder=null;photoFiles.clear();saved.clear();confirmed.clear();skipped.clear();history=[];showSkipped=false;
+  $('path').textContent='请选择批次根目录 · 章节子目录 '+c.id;
+  $('secret').value='';$('job').textContent='';
+  plans.all=c.pages;plans.even=c.pages.filter(p=>p%2===0);plans.odd=c.pages.filter(p=>p%2);
+  refreshBatch();
   $('subtitle').textContent=c.title+'　·　第 '+c.pages.join('、')+' 页　·　'+rules.length+' 题';
   $('mode').value='all';$('order').value=1;apply();drawRules();
   message('已选择 '+c.code+'，请选择批次文件夹');
@@ -65,13 +69,13 @@ function route(id){
   $('camera').hidden=id!=='capture';
   if(id==='matrix'){
     $('grid').replaceChildren();
-    tag($('grid'),'h2','逐页进度 · 点击页码补拍');
+    tag($('grid'),'h2','逐页进度 · 点击已拍页查看，未拍页补拍');
     for(let n=1;n<=limit;n++){
       const row=tag($('grid'),'div','','row');
       tag(row,'strong','S'+pad(n));
       for(const p of plans.all){
         const done=saved.has(key(n,p));
-        action(row,'P'+p+(done?' ✓':skipped.has(key(n,p))?' 跳过':' 待拍'),()=>{route('capture');retake(n,p)},done?'saved':'');
+        action(row,'P'+p+(done?' ✓':skipped.has(key(n,p))?' 跳过':' 待拍'),()=>openPage(n,p),done?'saved':'');
       }
     }
   }
@@ -119,7 +123,7 @@ async function saveResult(dir,data){
   const out=await f.createWritable();await out.write(JSON.stringify(data,null,2));await out.close();
 }
 function completeStudents(){
-  return Array.from({length:limit},(_,i)=>i+1).filter(n=>plans.all.every(p=>saved.has(key(n,p))));
+  return [...confirmed].sort((a,b)=>a-b);
 }
 function encode(file){
   return new Promise((ok,fail)=>{
@@ -130,16 +134,25 @@ function encode(file){
 function same(data,files){
   return data?.version===version&&data.chapter===chapter.id&&JSON.stringify(data.sources)===JSON.stringify(files.map(f=>f?.name));
 }
+$('provider').onchange=()=>{
+  const google=$('provider').value==='gemini';
+  $('model').hidden=!google;
+  $('secret').value='';
+  $('secret').placeholder=google?'Google AI Studio API Key':'DeepSeek API 密钥';
+  $('destination').textContent=google?'Google Gemini':'DeepSeek';
+};
 $('grade').onclick=async()=>{
   if(grading)return;
+  const provider=$('provider').value,model=$('model').value.trim();
+  if(provider==='gemini'&&!/^gemini-[a-zA-Z0-9._-]+$/.test(model))return message('请填写 Gemini 模型 ID',true);
   const students=completeStudents(),token=$('secret').value.trim();
-  if(!folder||!students.length)return message('请先选择批次并拍齐至少一名学生',true);
+  if(!folder||!students.length)return message('请先选择批次并确认至少一名学生已录入完成',true);
   if(!token)return message('请填写 API 密钥',true);
   if(rules.some(r=>!Number.isInteger(r.max)||r.max<1||r.max>100||!r.rule.trim()))return message('请检查各题评分标准与分值',true);
-  if(!confirm('将按当前标准批改 '+chapter.code+'，最多 '+students.length+' 人。会发送作业图片和评分材料至 DeepSeek 并产生费用。已评且照片未变的学生将跳过。继续吗？'))return;
+  if(!confirm('将按当前标准批改 '+chapter.code+'，最多 '+students.length+' 人。会发送作业图片和评分材料至 '+$('destination').textContent+' 可能产生费用。已评且照片未变的学生将跳过。继续吗？'))return;
   grading=true;stopping=false;$('secret').value='';
   const root=folder;
-  const disabled=['grade','folder','chapter','resize','parse'];
+  const disabled=['provider','model','secret','grade','folder','chapter','resize','parse'];
   for(const id of disabled)$(id).disabled=true;
   $('rules').inert=true;
   let done=0,skips=0;
@@ -152,7 +165,7 @@ $('grade').onclick=async()=>{
       const old=await previous(dir);
       if(same(old,files)){skips++;continue}
       $('job').textContent='正在批改 S'+pad(n)+' · 已完成 '+done+' 人';
-      const payload={chapter:chapter.id,version,rules,key:token,photos:await Promise.all(files.map(async f=>encode(await f.getFile())))};
+      const payload={provider,model:provider==='gemini'?model:'deepseek-flash',chapter:chapter.id,version,rules,key:token,photos:await Promise.all(files.map(async f=>encode(await f.getFile())))};
       const result=await post('/grade',payload);
       const record={...result,chapter:chapter.id,version,sources:files.map(f=>f.name),rules};
       if(!same(record,await photos(dir)))throw Error('照片已变更，未保存旧评分');
@@ -182,7 +195,7 @@ async function reviews(){
     head.textContent='本章已评 '+(++count)+' 人';
     const details=tag(box,'details',''),summary=tag(details,'summary','');
     function update(){
-      summary.textContent='S'+pad(n)+'　'+record.marks.reduce((s,m)=>s+m.score,0)+' / '+record.rules.reduce((s,r)=>s+r.max,0)+' 分　·　待复核 '+record.marks.filter(m=>m.review).length+' 题';
+      summary.textContent='S'+pad(n)+'　'+record.marks.reduce((s,m)=>s+m.score,0)+' / '+record.rules.reduce((s,r)=>s+r.max,0)+' 分　·　待复核 '+record.marks.filter(m=>m.review).length+' 题　'+(record.model||'');
     }
     update();
     const links=tag(details,'div','','row');reference(links,chapter);
@@ -190,7 +203,12 @@ async function reviews(){
     files.forEach((f,i)=>action(links,'查看 P'+plans.all[i],async()=>{if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(await f.getFile())}));
     record.marks.forEach((m,i)=>{
       const row=tag(details,'div','','row');tag(row,'b','题 '+m.id);
-      tag(row,'span',m.answer+'　'+m.note);
+      const answer=tag(row,'span',m.answer+'　'+m.note);
+      if(m.attempts?.length){
+        const audit=tag(answer,'details','');
+        tag(audit,'summary','查看各轮识别结果');
+        for(const a of m.attempts)tag(audit,'p',a.phase+' · '+a.score+' 分　'+a.answer);
+      }
       const input=tag(row,'input','');input.type='number';input.value=m.score;input.min=0;input.max=record.rules[i].max;
       tag(row,'small','/ '+input.max);
       action(row,m.review?'确认复核':'保存改分',async e=>{
@@ -209,10 +227,6 @@ $('parse').onclick=()=>run(async()=>{
   message('正在用 Word 重新排版并解析，请稍候…');
   await post('/parse',{});location.reload();
 });
-$('resize').onclick=()=>{
-  if(!$('size').value||!$('size').checkValidity())return message('人数范围为 1 至 200',true);
-  limit=$('size').valueAsNumber;selectChapter(chapter,true);
-};
 $('search').oninput=catalog;
 for(const el of document.querySelectorAll('[data-tab]'))el.onclick=()=>route(el.dataset.tab);
 for(const c of chapters)$('chapter').add(new Option(c.code+' '+c.title,c.id));

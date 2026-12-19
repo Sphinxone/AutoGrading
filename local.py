@@ -3,6 +3,9 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from catalog import ROOT,SDK,publish,pdf
 
+from correction import correct,PageError
+from gemini import Gemini
+preview_lock=threading.Lock()
 material=ROOT/'material'
 lock=threading.Lock()
 def refresh():
@@ -16,11 +19,23 @@ def refresh():
         subprocess.run([str(pwsh) if pwsh.exists() else 'powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'export.ps1'),find('习题'),find('答案'),tmp],timeout=420,check=True)
         return publish(Path(tmp))['version']
 
-def mark(req,base,client=None):
-    import flow
+def lookup(req):
     data=json.loads((material/'catalog.js').read_text(encoding='utf8').split('=',1)[1])
     if req['version']!=data['version']:raise ValueError('教材已变更，请刷新')
     c=next(x for x in data['chapters'] if x['id']==req['chapter'])
+    return c,material/(data['version']+'-0.pdf')
+
+def inspect_page(req,base):
+    c,book=lookup(req)
+    page=int(req['page'])
+    path=base/f'P{page}_input.jpg'
+    path.write_bytes(base64.b64decode(req['photo'],validate=True))
+    output=correct(path,c,page,book)
+    return {'image':base64.b64encode(output.read_bytes()).decode('ascii')}
+
+def mark(req,base,client=None):
+    import flow
+    c,book=lookup(req)
     rules=req['rules']
     ids=[q['id'] for q in c['questions']]
     if [q['id'] for q in rules]!=ids or not all(type(q['max'])==int and 0<q['max']<=100 for q in rules): raise ValueError('请检查评分标准')
@@ -30,21 +45,17 @@ def mark(req,base,client=None):
         path=base/f'P{p}_input.jpg'
         path.write_bytes(base64.b64decode(s,validate=True))
         files.append(path)
-    if client is None:client=flow.Client(req['key'])
+    provider=req.get('provider','deepseek')
+    if provider not in ('deepseek','gemini'):raise ValueError('provider')
+    if client is None:
+        client=Gemini(req['key'],req['model']) if provider=='gemini' else flow.Client(req['key'])
     if c['special'] and rules==c['questions']:
         raw={int(t[0]):t for t in (line.split('|') for line in (SDK/'rubric.txt').read_text(encoding='utf-8-sig').splitlines())}
         context=json.loads((flow.BASE/'context.json').read_text(encoding='utf8'))
         marks=flow.grade(flow.prepare(files,base),raw,context,client,base,True,lambda msg:None)
     else:
-        from PIL import Image,ImageOps
-        images=[]
-        for f in files:
-            with Image.open(f) as pic:
-                img=ImageOps.exif_transpose(pic).convert('RGB')
-                img.thumbnail((2100,2100))
-                img.save(f,quality=94)
-            images.append(f)
-        with pdf.open(material/(data['version']+'-1.pdf')) as doc:
+        images=[correct(f,c,p,book) for p,f in zip(c['pages'],files)]
+        with pdf.open(book.with_name(req['version']+'-1.pdf')) as doc:
             for k in c['answers']:
                 path=base/f'answer{k}.png'
                 doc[k-1].get_pixmap(matrix=pdf.Matrix(2.15,2.15)).save(path)
@@ -62,7 +73,7 @@ def mark(req,base,client=None):
             if not(type(m['score'])==int and 0<=m['score']<=r['max'] and type(m['review'])==bool and
                    all(isinstance(m[k],str) for k in ('answer','note'))):raise ValueError('批改结果格式无效')
             if not m['answer'].strip() or '无法辨认' in m['answer'] or c['issues']:m['review']=True
-    return dict(marks=marks,usage=client.stats)
+    return dict(marks=marks,usage=client.stats,provider=provider,model=req.get('model') if provider=='gemini' else 'deepseek-flash')
 
 class Handler(SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -86,19 +97,25 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header('Content-Length',str(len(body)))
             self.end_headers()
             self.wfile.write(body)
-        if not lock.acquire(False):return reply(dict(error='已有任务在运行'))
+        guard=preview_lock if self.path=='/correct' else lock
+        if not guard.acquire(False):return reply(dict(error='已有任务在运行'))
         try:
             size=int(self.headers['Content-Length'])
             if not 0<size<96*1024*1024:raise ValueError('图片体积超限')
             req=json.loads(self.rfile.read(size))
             if self.path=='/parse':return reply(dict(version=refresh()))
+            if self.path=='/correct':
+                with tempfile.TemporaryDirectory() as tmp:return reply(inspect_page(req,Path(tmp)))
             if self.path!='/grade':return self.send_error(404)
             with tempfile.TemporaryDirectory() as tmp:
                 reply(mark(req,Path(tmp)))
-        except urllib.error.HTTPError as ex: reply(dict(error='DeepSeek HTTP '+str(ex.code)))
+        except PageError as ex:reply(dict(error=str(ex)))
+        except urllib.error.HTTPError as ex:
+            name='Google Gemini' if req.get('provider')=='gemini' else 'DeepSeek'
+            reply(dict(error=f'{name} HTTP {ex.code}，请检查密钥、模型 ID 和配额'))
         except Exception as ex:
             reply(dict(error='处理未完成，请核对教材、照片或网络。'+type(ex).__name__+(str(ex)[:90] if self.path=='/parse' and isinstance(ex,ValueError) else '')))
-        finally:lock.release()
+        finally:guard.release()
 
 if __name__=='__main__':
     os.chdir(ROOT)

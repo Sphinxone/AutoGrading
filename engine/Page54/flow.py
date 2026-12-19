@@ -50,6 +50,21 @@ def expanded(p,entry,ids):
             tile=img[t:b,l:r]
             if tile.shape[1]>1150:tile=cv.resize(tile,(1150,round(tile.shape[0]*1150/tile.shape[1])),interpolation=cv.INTER_AREA)
             strips.append((tile,'Q'+', '.join(map(str,ns))))
+        # Keep small hand-written corrections and stacked fractions at reading size.
+        if p==56 and title=='student':
+            for i in (20,23):
+                if i not in ids:continue
+                l,t,r,b=boxes[i]['box']
+                if i==20:
+                    # Include the space below the answer line, with overlapping halves.
+                    mid=(l+r)//2
+                    regions=[(l-20,mid+100),(mid-100,r+20)]
+                else:
+                    regions=[(l-12,r+12)]
+                for part,(left,right) in enumerate(regions,1):
+                    piece=img[max(t-10,0):b+10,max(left,0):right]
+                    zoom=cv.resize(piece,None,fx=2,fy=2,interpolation=cv.INTER_CUBIC)
+                    strips.append((zoom,'Q%d detail %d/%d'%(i,part,len(regions))))
         wid=max(350,max(tile.shape[1] for tile,_ in strips))
         canvas=np.full((sum(tile.shape[0]+42 for tile,_ in strips),wid,3),255,np.uint8)
         y=0
@@ -117,6 +132,9 @@ def grade(pages,rules,context,ask,out,full,notify):
                     ('。仅忠实转录，不评分。' if read else '、整数score。严格按分值和规则，空白0分。')+
                     (('横线下补写也须逐字转录。' if read else '第17题每空独立给分，第一空错不影响后三空。第19题接受等价分子式。第20题区分“含”与Mg，横线下补写也须逐字转录。') if p==56 else '') + desc+
                     ('' if p==54 or read else '\n排版文字可能丢失角标，图片优先：'+context[str(p)]))
+            if p==56 and images:
+                if 20 in ns:prompt+=' 第20题先找划掉的原句，再沿横线下方读补写的试剂及颜色，排除下一题印刷字。detail是同一笔迹放大图，左右有重叠。'
+                if 23 in ns:prompt+=' 第23题单独辨认两端不等号和上下排分数。逐笔读分子、分母，区分1和5；范围矛盾时仅标记复核，不按答案推测。'
             if not read:prompt+='\n题号|满分|参考答案与要求|知识点\n'+'\n'.join('|'.join(rules[i]) for i in ns)
             values=checked(ask(phase,ns,prompt,images),ns,rules,read)
             trace.append(dict(page=p,phase=phase,marks=list(values.values())))
@@ -134,6 +152,8 @@ def grade(pages,rules,context,ask,out,full,notify):
                 second[i]['answer']=trans[i]['answer']
             unresolved=[i for i in todo if second[i]['review'] or first[i]['score']!=second[i]['score']]
             if unresolved and full:
+                if p==56 and set(unresolved)!=set(todo):
+                    pair=expanded(p,pages[p],unresolved)
                 third=run('整页复评',unresolved,'图一是完整矫正页，图二和三为空白与学生局部。只评指定题，保留跨行答案。',[d/'aligned.jpg']+pair)
         for i in ids:
             m=dict(third.get(i,second.get(i,first[i])))
@@ -141,6 +161,14 @@ def grade(pages,rules,context,ask,out,full,notify):
                 agree=any(not prev[i]['review'] and prev[i]['score']==m['score'] for prev in (first,second))
                 m['review'] |= not agree
             elif i in second:m['review'] |= first[i]['score']!=m['score']
+            if i in (20,23) and i in second:
+                attempts=[dict(phase=label,answer=stage[i]['answer'],score=stage[i]['score'])
+                          for label,stage in [('初评',first),('独立转录评分',second),('复评',third)] if i in stage]
+                m['attempts']=attempts
+                if len({a['score'] for a in attempts})>1:
+                    m['review']=True
+                if i==23 and re.search(r'(?:0[.]5|1/2)[≤<]a[≤<]1/6',re.sub(r'\s','',m['answer'])):
+                    m['review']=True
             if i==19:m['review']=True
             trail='→'.join(str(stage[i]['score']) for stage in (first,second,third) if i in stage)
             m['note']=('【'+trail+'】' if i in second else '')+m['note']
